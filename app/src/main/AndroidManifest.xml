@@ -11,5 +11,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".SiglusPlayerActivity"
+            android:process=":siglus"
+            android:taskAffinity="moe.keydroid.app.siglus"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:screenOrientation="sensorLandscape"
+            android:permission="android.permission.DUMP"
+            android:exported="true" />
+        <activity
+            android:name=".RealLivePlayerActivity"
+            android:process=":reallive"
+            android:taskAffinity="moe.keydroid.app.reallive"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:screenOrientation="sensorLandscape"
+            android:permission="android.permission.DUMP"
+            android:exported="true" />
     </application>
 </manifest>

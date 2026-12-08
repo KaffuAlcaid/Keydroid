@@ -3,6 +3,8 @@ package moe.keydroid.app
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
@@ -21,11 +23,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -118,13 +121,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val externalBase = getExternalFilesDir(null)
-        val defaultSample = externalBase?.let { base ->
-            File(base, "probe_sample").apply {
-                mkdirs()
-                File(this, "siglus").mkdirs()
-                File(this, "reallive").mkdirs()
-            }
-        }
+        val defaultSample = externalBase?.also(::ensurePhase1Dirs)?.let { File(it, "probe_sample") }
         val coverCache = File(cacheDir, "probe_covers").apply { mkdirs() }
         val pageSizeBytes = Os.sysconf(OsConstants._SC_PAGESIZE)
         val primaryAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
@@ -164,15 +161,22 @@ private fun Phase0DiagnosticScreen(
     val snackbarHost = remember { SnackbarHostState() }
 
     var pathInput by remember { mutableStateOf("probe_sample") }
+    var fontInput by remember { mutableStateOf("") }
     var selectedNls by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var discoveredFonts by remember { mutableStateOf<List<File>>(emptyList()) }
     var snapshot by remember { mutableStateOf<ProbeSnapshot?>(null) }
 
-    fun resolveTargetDir(raw: String): File {
+    fun resolvePosixPath(raw: String): File {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return File(defaultTargetPath)
         val candidate = File(trimmed)
         return if (candidate.isAbsolute || externalBase == null) candidate else File(externalBase, trimmed)
+    }
+
+    val resolvedFont = remember(fontInput, externalBase) {
+        val trimmed = fontInput.trim()
+        if (trimmed.isEmpty()) null else resolvePosixPath(trimmed)
     }
 
     fun executeProbe(rawPath: String, nls: String?) {
@@ -180,8 +184,8 @@ private fun Phase0DiagnosticScreen(
         scope.launch {
             loading = true
             try {
-                val targetDir = resolveTargetDir(rawPath)
-                val snap = withContext(Dispatchers.IO) {
+                val targetDir = resolvePosixPath(rawPath)
+                val (snap, fonts) = withContext(Dispatchers.IO) {
                     val exists = targetDir.isDirectory
                     val entries = if (exists) runCatching { targetDir.listFiles()?.size ?: 0 }.getOrDefault(0) else 0
                     val probe = NativeProbe.probe(targetDir, nls, coverCacheDir)
@@ -206,6 +210,24 @@ private fun Phase0DiagnosticScreen(
                         ?.takeIf(File::isFile)
                         ?.let { decodeThumbnail(it, maxPx = 288) }
 
+                    val fontCandidates = listOfNotNull(
+                        externalBase?.let { File(it, "fonts") },
+                        File(targetDir, "font"),
+                        File(targetDir, "fonts"),
+                        File(targetDir, "dat"),
+                    )
+                        .filter(File::isDirectory)
+                        .flatMap { dir ->
+                            runCatching {
+                                dir.listFiles().orEmpty().filter {
+                                    it.isFile && it.extension.lowercase() in setOf("ttf", "otf", "ttc")
+                                }
+                            }.getOrDefault(emptyList())
+                        }
+                        .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+                        .sortedBy { it.name.lowercase() }
+                        .take(8)
+
                     ProbeSnapshot(
                         targetPath = targetDir.absolutePath,
                         selectedNls = nls,
@@ -214,8 +236,9 @@ private fun Phase0DiagnosticScreen(
                         probeResult = probe,
                         scanResult = scan,
                         coverBitmap = coverBmp,
-                    )
+                    ) to fontCandidates
                 }
+                discoveredFonts = fonts
                 snapshot = snap
             } finally {
                 loading = false
@@ -234,7 +257,7 @@ private fun Phase0DiagnosticScreen(
         "big5" to "Big5",
         "utf8" to "UTF-8",
     )
-    val quickPaths = listOf("probe_sample", "probe_sample/siglus", "probe_sample/reallive", "missing_dir")
+    val quickPaths = listOf("probe_sample", "probe_sample/siglus", "probe_sample/reallive", "games")
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -261,7 +284,7 @@ private fun Phase0DiagnosticScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     StatusPill(
-                        text = "Phase 0 · Native Probe",
+                        text = "Phase 1 · Dual-Engine Player",
                         container = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                         content = MaterialTheme.colorScheme.primary,
                     )
@@ -307,7 +330,7 @@ private fun Phase0DiagnosticScreen(
                         label = { Text("相对 files/ 路径或绝对路径") },
                         supportingText = {
                             Text(
-                                text = resolveTargetDir(pathInput).absolutePath,
+                                text = resolvePosixPath(pathInput).absolutePath,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 fontFamily = FontFamily.Monospace,
@@ -357,6 +380,54 @@ private fun Phase0DiagnosticScreen(
                         }
                     }
 
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+
+                    Text(
+                        text = "外挂中文字体（可选 .ttf / .otf / .ttc）",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = fontInput,
+                        onValueChange = { fontInput = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("留空则使用默认回退，或输入 fonts/xxx.otf") },
+                        supportingText = {
+                            val resolved = resolvedFont
+                            Text(
+                                text = when {
+                                    resolved == null -> "默认（未指定外挂字体）"
+                                    resolved.isFile -> "已就绪: ${resolved.absolutePath}"
+                                    else -> "文件不存在: ${resolved.absolutePath}"
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        },
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterChip(
+                            selected = fontInput.isBlank(),
+                            onClick = { fontInput = "" },
+                            label = { Text("默认") },
+                        )
+                        discoveredFonts.forEach { file ->
+                            val selected = resolvedFont?.let {
+                                runCatching { it.canonicalPath == file.canonicalPath }.getOrDefault(false)
+                            } == true
+                            FilterChip(
+                                selected = selected,
+                                onClick = { fontInput = file.absolutePath },
+                                label = { Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -382,7 +453,7 @@ private fun Phase0DiagnosticScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                val target = resolveTargetDir(pathInput).absolutePath
+                                val target = resolvePosixPath(pathInput).absolutePath
                                 val cmd = "adb push \"<游戏目录>\" \"$target\""
                                 val cm = context.getSystemService(ClipboardManager::class.java)
                                 cm?.setPrimaryClip(ClipData.newPlainText("adb push", cmd))
@@ -397,16 +468,31 @@ private fun Phase0DiagnosticScreen(
 
             // Probe Result Card
             snapshot?.let { snap ->
-                ProbeResultCard(snap)
-                ScanResultCard(snap)
+                ProbeResultCard(snap, resolvedFont)
+                ScanResultCard(snap, resolvedFont)
             }
         }
     }
 }
 
+private fun isPlayableEngine(info: GameProbeResult): Boolean =
+    info.supported && info.engine in setOf("siglus", "reallive")
+
+private fun launchPlayer(context: Context, info: GameProbeResult, fontFile: File?) {
+    val player = if (info.engine == "siglus") SiglusPlayerActivity::class.java else RealLivePlayerActivity::class.java
+    val intent = Intent(context, player)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .putExtra("extra_game_dir", info.root)
+        .putExtra("extra_engine", info.engine)
+    info.nls?.let { intent.putExtra("extra_nls", it) }
+    fontFile?.takeIf(File::isFile)?.let { intent.putExtra("extra_font_path", it.absolutePath) }
+    context.startActivity(intent)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProbeResultCard(snap: ProbeSnapshot) {
+private fun ProbeResultCard(snap: ProbeSnapshot, selectedFont: File?) {
+    val context = LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -504,6 +590,19 @@ private fun ProbeResultCard(snap: ProbeSnapshot) {
                 if (info.nlsOptions.isNotEmpty()) {
                     KeyValueLine("可选编码", info.nlsOptions.joinToString(", ") { "${it.id}(${it.label})" })
                 }
+                if (isPlayableEngine(info)) {
+                    Button(
+                        onClick = { launchPlayer(context, info, selectedFont) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        val fontHint = selectedFont?.takeIf(File::isFile)?.let { " · ${it.name}" } ?: ""
+                        Text("启动游戏 (${info.engineName}$fontHint)")
+                    }
+                }
             }.onFailure { err ->
                 Surface(
                     color = Color(0xFFEF4444).copy(alpha = 0.14f),
@@ -531,7 +630,8 @@ private fun ProbeResultCard(snap: ProbeSnapshot) {
 }
 
 @Composable
-private fun ScanResultCard(snap: ProbeSnapshot) {
+private fun ScanResultCard(snap: ProbeSnapshot, selectedFont: File?) {
+    val context = LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -560,13 +660,13 @@ private fun ScanResultCard(snap: ProbeSnapshot) {
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 Text(
-                                    item.root,
+                                    "${item.engineName} · ${item.root}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -574,7 +674,16 @@ private fun ScanResultCard(snap: ProbeSnapshot) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            StatusPill(item.engineName)
+                            if (isPlayableEngine(item)) {
+                                FilledTonalButton(
+                                    onClick = { launchPlayer(context, item, selectedFont) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                ) {
+                                    Text("启动", style = MaterialTheme.typography.labelMedium)
+                                }
+                            } else {
+                                StatusPill(item.engineName)
+                            }
                         }
                     }
                 }
@@ -587,6 +696,22 @@ private fun ScanResultCard(snap: ProbeSnapshot) {
             }
         }
     }
+}
+
+private fun ensurePhase1Dirs(base: File) {
+    // Pre-create app-owned subdirectories so adb push preserves app UID under Android 17 FUSE.
+    val tree = listOf(
+        "fonts",
+        "probe_sample/siglus",
+        "probe_sample/reallive",
+        "games/stella/bgm", "games/stella/dat", "games/stella/font", "games/stella/g00",
+        "games/stella/gan", "games/stella/koe", "games/stella/manual", "games/stella/mov",
+        "games/stella/savedata", "games/stella/save_chs", "games/stella/wav",
+        "games/kud/BGM", "games/kud/DAT", "games/kud/G00", "games/kud/GAN",
+        "games/kud/KOE", "games/kud/MANUAL/image", "games/kud/MOV", "games/kud/SAVEDATA",
+        "games/kud/SYS/img", "games/kud/WAV",
+    )
+    for (rel in tree) File(base, rel).mkdirs()
 }
 
 private fun probeLinkCapabilities(internalDir: File, externalDir: File?): String {

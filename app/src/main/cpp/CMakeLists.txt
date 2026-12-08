@@ -9,5 +9,5 @@ set_target_properties(game_launcher PROPERTIES
 
 add_library(keydroid_jni SHARED keydroid_jni.c)
 set_target_properties(keydroid_jni PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
-target_link_libraries(keydroid_jni PRIVATE game_launcher)
+target_link_libraries(keydroid_jni PRIVATE game_launcher android jnigraphics log)
 target_link_options(keydroid_jni PRIVATE "-Wl,-z,max-page-size=16384")
