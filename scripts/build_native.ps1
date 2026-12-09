@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('debug', 'release')][string]$Profile = 'release',
-    [string]$VerifyApk
+    [string]$VerifyApk,
+    [switch]$KeepPatches
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,13 +84,46 @@ if ($VerifyApk) {
     return
 }
 
+$patchDir = Join-Path $RepoRoot 'patches'
+$appliedPatches = [System.Collections.Generic.List[string]]::new()
 Push-Location -LiteralPath (Join-Path $RepoRoot 'third_party\siglus_rs')
 try {
+    if (Test-Path -LiteralPath $patchDir -PathType Container) {
+        $patches = @(Get-ChildItem -LiteralPath $patchDir -Filter '*.patch' -File | Sort-Object Name)
+        foreach ($patch in $patches) {
+            & git apply --check $patch.FullName *> $null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "Applying patch: $($patch.Name)"
+                & git apply $patch.FullName
+                if ($LASTEXITCODE -ne 0) { throw "Failed to apply patch: $($patch.Name)" }
+                $appliedPatches.Add($patch.FullName)
+            } else {
+                & git apply --reverse --check $patch.FullName *> $null
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "Patch already applied: $($patch.Name)"
+                } else {
+                    throw "Patch does not apply cleanly: $($patch.Name)"
+                }
+            }
+        }
+    }
     $cargoArgs = @('ndk', '-t', 'arm64-v8a', '--platform', '34', '-o', $jniDir, 'build', '--locked')
     if ($Profile -eq 'release') { $cargoArgs += '--release' }
     & cargo @cargoArgs -p game_launcher
     if ($LASTEXITCODE -ne 0) { throw "cargo ndk failed (exit $LASTEXITCODE)" }
-} finally { Pop-Location }
+} finally {
+    if (-not $KeepPatches -and $appliedPatches.Count -gt 0) {
+        for ($i = $appliedPatches.Count - 1; $i -ge 0; $i--) {
+            $patchFile = $appliedPatches[$i]
+            Write-Host "Reverting patch after build: $(Split-Path -Leaf $patchFile)"
+            & git apply --reverse $patchFile
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Failed to revert patch cleanly: $patchFile"
+            }
+        }
+    }
+    Pop-Location
+}
 
 $launcher = Join-Path $abiDir 'libgame_launcher.so'
 if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw "Missing $launcher" }

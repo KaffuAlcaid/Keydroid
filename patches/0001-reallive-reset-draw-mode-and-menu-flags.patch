@@ -1,0 +1,75 @@
+diff --git a/crates/reallive/src/graphics.rs b/crates/reallive/src/graphics.rs
+index 8c9c76a..d446ba7 100644
+--- a/crates/reallive/src/graphics.rs
++++ b/crates/reallive/src/graphics.rs
+@@ -785,6 +785,19 @@ impl Graphics {
+         self.haikei_queue.clear();
+         self.haikei_ready.clear();
+         self.flash = None;
++        self.draw_mode = DrawMode::Auto;
++        self.refresh_requested = true;
++        self.ccom_hidden_objects.clear();
++        self.ccom_hide_buttons = false;
++        self.paused_animations.clear();
++        self.queued_animations.clear();
++        self.object_tones.clear();
++        self.all_objects_tone = None;
++        self.background_tone = None;
++        self.foreground_tone = None;
++        self.face_tone = None;
++        self.screen_zoom = None;
++        self.capture = None;
+         self.dirty = true;
+     }
+ 
+@@ -1038,4 +1051,24 @@ mod tests {
+         assert!(graphics.fg[3].is_some());
+         assert!(graphics.bg[3].is_none());
+     }
++
++    #[test]
++    fn reset_restores_auto_draw_mode_and_clears_menu_flags() {
++        let mut graphics = Graphics::new(&Gameexe::default(), FontSet::empty());
++        graphics.draw_mode = DrawMode::Manual;
++        graphics.refresh_requested = false;
++        graphics.ccom_hidden_objects.insert(1);
++        graphics.ccom_hide_buttons = true;
++        graphics.screen_zoom = Some((150, 400, 300));
++        graphics.face_tone = Some(2);
++
++        graphics.reset();
++
++        assert_eq!(graphics.draw_mode, DrawMode::Auto);
++        assert!(graphics.refresh_requested);
++        assert!(graphics.ccom_hidden_objects.is_empty());
++        assert!(!graphics.ccom_hide_buttons);
++        assert_eq!(graphics.screen_zoom, None);
++        assert_eq!(graphics.face_tone, None);
++    }
+ }
+diff --git a/crates/reallive/src/system.rs b/crates/reallive/src/system.rs
+index 78161c2..b58165c 100644
+--- a/crates/reallive/src/system.rs
++++ b/crates/reallive/src/system.rs
+@@ -232,6 +232,9 @@ impl System {
+ 
+     /// Clears what is on screen and playing (load, return to menu).
+     pub fn reset_presentation(&mut self) {
++        self.in_menu = false;
++        self.selection = None;
++        self.polled_buttons = None;
+         self.ui.overlay = None;
+         self.ui.requests.clear();
+         self.text.reset();
+diff --git a/crates/reallive/src/text.rs b/crates/reallive/src/text.rs
+index a444e98..0985337 100644
+--- a/crates/reallive/src/text.rs
++++ b/crates/reallive/src/text.rs
+@@ -367,6 +367,7 @@ impl TextSystem {
+         self.backlog_view = None;
+         self.waiting_since = None;
+         self.hidden_temporarily = false;
++        self.display_off.fill(false);
+     }
+ 
+     pub fn save(&self, w: &mut crate::serial::Writer) {
