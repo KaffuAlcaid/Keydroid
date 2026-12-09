@@ -1,4 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Keydroid</string>
+    <string name="app_name">KeyDroid</string>
+
+    <!-- Navigation & Top Bar -->
+    <string name="nav_back">返回</string>
+    <string name="nav_import">导入</string>
+    <string name="nav_import_tasks">导入任务</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- Filters & Game Library -->
+    <string name="filter_all">全部</string>
+    <string name="filter_siglus">Siglus</string>
+    <string name="filter_reallive">RealLive</string>
+    <string name="library_empty_title">还没有添加游戏</string>
+    <string name="library_empty_subtitle">可导入游戏压缩包，或直接添加已存放游戏资源的文件夹</string>
+    <string name="library_filter_empty">当前筛选分类下暂无游戏</string>
+    <string name="action_import_game">导入游戏</string>
+    <string name="action_launch_short">启动</string>
+    <string name="action_launch_game">启动游戏</string>
+    <string name="action_restore_original">还原原版</string>
+    <string name="status_original">原版</string>
+    <string name="status_conflict">存在冲突</string>
+    <string name="status_patched_count">已启用 %1$d 项补丁</string>
+    <string name="status_unsupported_engine">暂不支持运行</string>
+
+    <!-- Import Sheet & Tasks -->
+    <string name="import_sheet_title">导入游戏</string>
+    <string name="import_entry_archive">导入压缩包</string>
+    <string name="import_entry_archive_desc">支持 ZIP 格式游戏包，自动识别引擎与封面</string>
+    <string name="import_entry_folder">添加游戏文件夹</string>
+    <string name="import_entry_folder_desc">选择包含游戏资源的文件夹并复制到本地游戏库</string>
+    <string name="import_tasks_empty">当前没有进行中的导入任务</string>
+    <string name="import_stage_preparing">正在准备文件</string>
+    <string name="import_stage_extracting">正在解压</string>
+    <string name="import_stage_copying">正在导入游戏文件</string>
+    <string name="import_stage_probing">正在识别游戏</string>
+    <string name="import_stage_checking_patch">正在核对补丁文件</string>
+    <string name="import_stage_done">导入完成</string>
+    <string name="import_stage_failed">导入失败</string>
+    <string name="import_stage_cancelled">已取消导入</string>
+    <string name="action_cancel_task">取消任务</string>
+    <string name="import_error_unsupported_archive">当前仅支持直接解压 ZIP 压缩包，请先在文件管理器中解压后再添加游戏文件夹</string>
+    <string name="import_error_unrecognized_game">未在所选目录中识别到受支持的游戏，请确认选择了游戏主目录</string>
+    <string name="import_success_toast">已添加：%1$s</string>
+
+    <!-- Game Detail & Patch Workbench -->
+    <string name="detail_title">游戏详情</string>
+    <string name="detail_size_label">占用空间</string>
+    <string name="detail_saves_label">本地存档</string>
+    <string name="detail_saves_count">%1$d 个存档</string>
+    <string name="detail_patches_title">补丁列表</string>
+    <string name="detail_patches_empty">当前为原版游戏，尚未检测到可用补丁</string>
+    <string name="detail_patches_benefit">启用补丁将无损挂载资源 · 可随时还原原版</string>
+    <string name="patch_kind_translation">汉化</string>
+    <string name="patch_kind_uncensor">反和谐</string>
+    <string name="patch_kind_fix">修正</string>
+    <string name="patch_state_active">已生效</string>
+    <string name="patch_state_ready">可启用</string>
+    <string name="patch_state_unsupported">暂不支持</string>
+    <string name="patch_unsupported_pc_only">该补丁需要电脑端专用程序，手机暂不支持</string>
+    <string name="patch_verify_failed">核对补丁文件失败</string>
+    <string name="patch_partial_effect_summary">文本与图片已汉化</string>
+    <string name="patch_partial_effect_note">部分特殊演出可能与电脑版略有差异</string>
+    <string name="patch_restore_success">已还原为原版状态</string>
+
+    <!-- Conflict & Error Banners -->
+    <string name="conflict_banner_title">补丁文件存在冲突，无法同时开启</string>
+    <string name="conflict_banner_body">「%1$s」与「%2$s」修改了同一文件，请先关闭其中一项后再启动游戏</string>
+    <string name="launch_error_title">无法启动游戏</string>
+    <string name="launch_error_missing_files">游戏文件不完整或目录不可读，请检查后重新导入</string>
+    <string name="action_view_details">查看详情</string>
+    <string name="action_hide_details">收起详情</string>
+
+    <!-- Runtime Options & Save Bar -->
+    <string name="detail_runtime_title">运行设置</string>
+    <string name="detail_font_label">运行字体</string>
+    <string name="detail_font_follow_global">跟随设置（%1$s）</string>
+    <string name="detail_encoding_label">文本编码</string>
+    <string name="encoding_auto">自动</string>
+    <string name="encoding_sjis">日文 (Shift-JIS)</string>
+    <string name="encoding_gbk">简体中文 (GBK)</string>
+    <string name="encoding_big5">繁体中文 (Big5)</string>
+    <string name="encoding_utf8">UTF-8</string>
+    <string name="detail_saves_title">存档管理</string>
+    <string name="action_export_saves">导出存档</string>
+    <string name="action_import_saves">导入存档</string>
+    <string name="save_export_empty">当前还没有可导出的存档</string>
+    <string name="save_export_success">已导出 %1$d 个存档文件</string>
+    <string name="save_import_success">已导入 %1$d 个存档文件</string>
+    <string name="save_io_failed">存档读写失败</string>
+
+    <!-- Settings & About -->
+    <string name="settings_title">设置与关于</string>
+    <string name="settings_appearance_section">外观与运行</string>
+    <string name="settings_theme_label">界面主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_font_label">默认中文字体</string>
+    <string name="settings_font_default">未指定（跟随游戏自带）</string>
+    <string name="settings_font_import">导入字体文件</string>
+    <string name="settings_font_imported">已添加字体：%1$s</string>
+    <string name="settings_storage_section">存储说明</string>
+    <string name="settings_storage_title">应用内置目录</string>
+    <string name="settings_storage_usage">已占用 %1$s</string>
+    <string name="settings_storage_warning">卸载软件时会一并清理，请及时导出存档</string>
+    <string name="settings_about_section">关于与支持</string>
+    <string name="settings_licenses_title">开源许可</string>
+    <string name="license_keydroid_name">KeyDroid 主程序</string>
+    <string name="license_keydroid_meta">MIT 许可 · GitHub 仓库</string>
+    <string name="license_siglus_name">siglus_rs 游戏运行核心</string>
+    <string name="license_siglus_meta">MPL-2.0 许可 · GitHub 仓库</string>
+
+    <!-- Diagnostics ONLY (Strictly Hidden Inside Collapsed About Section) -->
+    <string name="settings_diagnostics_title">诊断信息</string>
+    <string name="settings_diagnostics_subtitle">仅在排查异常或反馈问题时查看</string>
+    <string name="diagnostics_abi">设备架构</string>
+    <string name="diagnostics_android">系统版本</string>
+    <string name="diagnostics_pagesize">内存页大小</string>
+    <string name="diagnostics_commit">核心提交号</string>
+    <string name="diagnostics_storage_path">目录路径</string>
+    <string name="diagnostics_logs">近期日志</string>
+    <string name="action_copy_diagnostics">一键复制</string>
+    <string name="diagnostics_copied">已复制诊断信息</string>
 </resources>
